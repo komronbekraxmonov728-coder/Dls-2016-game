@@ -1,0 +1,165 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>DLS 2016 UZ</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:white;font-family:Arial;overflow:hidden;touch-action:none}
+header{text-align:center;padding:8px;background:#172b22;font-weight:bold}
+#score{text-align:center;font-size:22px;padding:8px}
+canvas{display:block;width:100%;height:calc(100dvh - 90px);background:#238b42}
+.controls{position:fixed;bottom:18px;left:0;width:100%;display:flex;justify-content:space-between;padding:0 20px;pointer-events:none}
+button{pointer-events:auto;border:2px solid white;background:#173bce;color:white;border-radius:50%;width:65px;height:65px;font-weight:bold;font-size:13px;touch-action:none}
+#stick{width:125px;height:125px;border:2px solid #ffffff99;border-radius:50%;position:relative;background:#ffffff22;pointer-events:auto;touch-action:none}
+#knob{position:absolute;width:48px;height:48px;left:36px;top:36px;background:#eee;border-radius:50%}
+.actions{display:flex;align-items:end;gap:10px}
+#shoot{width:76px;height:76px;background:#e33}
+#pass{background:#e69a13}
+#status{text-align:center;font-size:12px}
+</style>
+</head>
+<body>
+<header>⚽ DLS 2016 UZ</header>
+<div id="score">UZB 0 - 0 WORLD</div>
+<canvas id="game"></canvas>
+<div id="status">Joystik bilan yuring. SHOOT bilan zarba bering!</div>
+<div class="controls">
+ <div id="stick"><div id="knob"></div></div>
+ <div class="actions">
+  <button id="pass">PASS</button>
+  <button id="shoot">SHOOT</button>
+ </div>
+</div>
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const score=document.getElementById("score");
+let W,H;
+function resize(){
+ const r=canvas.getBoundingClientRect();
+ W=canvas.width=r.width*devicePixelRatio;
+ H=canvas.height=r.height*devicePixelRatio;
+}
+resize();addEventListener("resize",resize);
+
+let player={x:0,y:0};
+let ball={x:0,y:0,vx:0,vy:0};
+let enemy={x:0,y:0};
+let goals=0,against=0;
+let joy={x:0,y:0};
+let moving=false;
+let last=0;
+
+function reset(){
+ player.x=W*.5;player.y=H*.72;
+ ball.x=player.x;ball.y=player.y-30;
+ ball.vx=ball.vy=0;
+ enemy.x=W*.5;enemy.y=H*.25;
+}
+reset();
+
+function circle(x,y,r,color){
+ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+ ctx.fillStyle=color;ctx.fill();
+}
+function drawField(){
+ ctx.fillStyle="#248b42";ctx.fillRect(0,0,W,H);
+ for(let i=0;i<8;i++){
+  ctx.fillStyle=i%2?"#23833e":"#299348";
+  ctx.fillRect(0,i*H/8,W,H/8);
+ }
+ ctx.strokeStyle="white";ctx.lineWidth=3;
+ ctx.strokeRect(W*.06,H*.04,W*.88,H*.92);
+ ctx.beginPath();ctx.moveTo(W*.06,H*.5);ctx.lineTo(W*.94,H*.5);ctx.stroke();
+ ctx.beginPath();ctx.arc(W/2,H/2,W*.13,0,Math.PI*2);ctx.stroke();
+ ctx.strokeRect(W*.28,H*.04,W*.44,H*.16);
+ ctx.strokeRect(W*.28,H*.80,W*.44,H*.16);
+ ctx.fillStyle="#ddd";
+ ctx.fillRect(W*.39,H*.015,W*.22,H*.025);
+ ctx.fillRect(W*.39,H*.96,W*.22,H*.025);
+}
+function drawPlayer(p,color){
+ circle(p.x,p.y+8,17,"#15351d");
+ circle(p.x,p.y,17,color);
+ circle(p.x,p.y-3,7,"#f2c69b");
+}
+function drawBall(){
+ circle(ball.x,ball.y,9,"#fff");
+ ctx.strokeStyle="#222";ctx.lineWidth=2;
+ ctx.beginPath();ctx.arc(ball.x,ball.y,6,0,Math.PI*2);ctx.stroke();
+}
+function update(dt){
+ let speed=250*dt;
+ player.x+=joy.x*speed;
+ player.y+=joy.y*speed;
+ player.x=Math.max(W*.09,Math.min(W*.91,player.x));
+ player.y=Math.max(H*.06,Math.min(H*.94,player.y));
+
+ let dx=ball.x-player.x,dy=ball.y-player.y;
+ let dist=Math.hypot(dx,dy);
+ if(dist<35 && !moving){
+  ball.x=player.x+dx*.35;
+  ball.y=player.y-24;
+ }
+ ball.x+=ball.vx*dt;
+ ball.y+=ball.vy*dt;
+ ball.vx*=.985;ball.vy*=.985;
+
+ // Opponent goalkeeper
+ enemy.x+=(W/2-enemy.x)*dt*1.5;
+ if(ball.y<H*.05 && ball.x>W*.39 && ball.x<W*.61){
+  if(Math.random()<.55){goals++;score.innerText=`UZB ${goals} - ${against} WORLD`;reset();}
+  else {ball.vy=Math.abs(ball.vy)*.8;ball.y=H*.09;}
+ }
+ if(ball.y>H*.96){against++;score.innerText=`UZB ${goals} - ${against} WORLD`;reset();}
+ if(ball.x<W*.07||ball.x>W*.93)ball.vx*=-.8;
+}
+function render(t){
+ let dt=Math.min((t-last)/1000||0,.04);last=t;
+ update(dt);
+ drawField();
+ drawPlayer(enemy,"#e43d38");
+ drawPlayer(player,"#f4d52e");
+ drawBall();
+ requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+
+// Joystick
+const stick=document.getElementById("stick");
+const knob=document.getElementById("knob");
+function joystick(e){
+ const r=stick.getBoundingClientRect();
+ let x=e.clientX-(r.left+r.width/2);
+ let y=e.clientY-(r.top+r.height/2);
+ let d=Math.hypot(x,y),max=42;
+ if(d>max){x=x/d*max;y=y/d*max;}
+ joy.x=x/max;joy.y=y/max;
+ knob.style.transform=`translate(${x}px,${y}px)`;
+}
+stick.addEventListener("pointerdown",e=>{stick.setPointerCapture(e.pointerId);joystick(e)});
+stick.addEventListener("pointermove",e=>{if(e.buttons)joystick(e)});
+function stop(){
+ joy.x=joy.y=0;knob.style.transform="translate(0,0)";
+}
+stick.addEventListener("pointerup",stop);
+stick.addEventListener("pointercancel",stop);
+
+document.getElementById("shoot").onclick=()=>{
+ let dx=ball.x-player.x,dy=ball.y-player.y;
+ let d=Math.hypot(dx,dy)||1;
+ ball.vx=dx/d*650;
+ ball.vy=-650;
+ moving=true;
+ setTimeout(()=>moving=false,500);
+};
+document.getElementById("pass").onclick=()=>{
+ ball.vx=joy.x*350;
+ ball.vy=-350;
+};
+</script>
+</body>
+</html>
